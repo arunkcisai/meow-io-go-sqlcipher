@@ -27,6 +27,7 @@ cp -f $ltd/src/headers/tomcrypt_prng.h .
 
 # copy C files
 cp -f $ltd/src/ciphers/aes/aes.c .
+cp -f $ltd/src/ciphers/aes/aes_desc.c .
 cp -f $ltd/src/ciphers/aes/aes_tab.c aes_tab.h
 cp -f $ltd/src/misc/burn_stack.c .
 cp -f $ltd/src/misc/compare_testvector.c .
@@ -34,6 +35,10 @@ cp -f $ltd/src/modes/cbc/cbc_decrypt.c .
 cp -f $ltd/src/modes/cbc/cbc_done.c .
 cp -f $ltd/src/modes/cbc/cbc_encrypt.c .
 cp -f $ltd/src/modes/cbc/cbc_start.c .
+cp -f $ltd/src/modes/ecb/ecb_decrypt.c .
+cp -f $ltd/src/modes/ecb/ecb_done.c .
+cp -f $ltd/src/modes/ecb/ecb_encrypt.c .
+cp -f $ltd/src/modes/ecb/ecb_start.c .
 cp -f $ltd/src/misc/crypt/crypt_argchk.c .
 cp -f $ltd/src/misc/crypt/crypt_cipher_descriptor.c .
 cp -f $ltd/src/misc/crypt/crypt_cipher_is_valid.c .
@@ -57,6 +62,9 @@ cp -f $ltd/src/misc/pkcs5/pkcs_5_2.c .
 cp -f $ltd/src/hashes/sha1.c .
 cp -f $ltd/src/hashes/sha2/sha256.c .
 cp -f $ltd/src/hashes/sha2/sha512.c .
+cp -f $ltd/src/hashes/sha1_desc.c .
+cp -f $ltd/src/hashes/sha2/sha256_desc.c .
+cp -f $ltd/src/hashes/sha2/sha512_desc.c .
 cp -f $ltd/src/misc/zeromem.c .
 
 echo "make sure aes.c includes aes_tab.h instead of aes_tab.c!"

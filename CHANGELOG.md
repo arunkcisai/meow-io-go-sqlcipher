@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.3 - Dec 13th 2026
+
+Upgrade to v1.14.55 of go-sqlite3.
+
+sqlcipher is unchanged from v1.2.2, still at v4.21.0.
+
+Upgrade [libtomcrypt](https://github.com/libtom/libtomcrypt) to digest ed2117ddac95aea97dba1070aacc0a51108d9d37. This includes the [fix for 64 bit Windows builds with `LTC_NO_ASM`](https://github.com/libtom/libtomcrypt/pull/805).
+
 ## 1.2.2 - Dec 4th 2026
 
 Upgrade to v4.21.0 of sqlcipher.

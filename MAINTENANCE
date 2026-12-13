@@ -9,7 +9,7 @@ tracked for changes (maintenance details below):
 Update code from https://github.com/mattn/go-sqlite3
 ----------------------------------------------------
 
-Current release: v1.14.53
+Current release: v1.14.55
 
 Use ./track_go-sqlite3.sh
 
@@ -30,7 +30,7 @@ sqlite3.c
 Update code from https://github.com/libtom/libtomcrypt
 ------------------------------------------------------
 
-Current HEAD: 2a1b284677a51f587ab7cd9d97395e0c0c93a447
-(from develop branch, 2023-01-18)
+Current HEAD: ed2117ddac95aea97dba1070aacc0a51108d9d37
+(from develop branch, 2026-12-12)
 
 Use ./track_libtomcrypt.sh

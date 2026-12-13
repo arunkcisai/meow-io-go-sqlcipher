@@ -8,10 +8,14 @@
 package sqlite3
 
 import (
+	"context"
 	"database/sql"
+	"errors"
 	"io/ioutil"
 	"os"
 	"path"
+	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -19,6 +23,80 @@ func TestSimpleError(t *testing.T) {
 	e := ErrError.Error()
 	if e != "SQL logic error or missing database" && e != "SQL logic error" {
 		t.Error("wrong error code: " + e)
+	}
+}
+
+func TestErrorSQLOffset(t *testing.T) {
+	db, err := sql.Open("sqlite3", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	_, version, _ := Version()
+	const (
+		singleSQL        = "SELEC 1"
+		batchSQL         = "SELECT 'é';\n  SELEC 2\n\t "
+		parameterizedSQL = "SELECT ?;\n  SELEC 2\n\t "
+	)
+	for _, tc := range []struct {
+		name string
+		want int
+		run  func() error
+	}{
+		{"prepare at byte zero", 0, func() error {
+			_, err := db.Prepare(singleSQL)
+			return err
+		}},
+		{"exec without arguments", strings.Index(batchSQL, "SELEC 2"), func() error {
+			_, err := db.Exec(batchSQL)
+			return err
+		}},
+		{"exec with arguments", strings.Index(parameterizedSQL, "SELEC 2"), func() error {
+			_, err := db.Exec(parameterizedSQL, 1)
+			return err
+		}},
+		{"query with arguments", strings.Index(parameterizedSQL, "SELEC 2"), func() error {
+			rows, err := db.QueryContext(context.Background(), parameterizedSQL, 1)
+			if err == nil {
+				rows.Close()
+			}
+			return err
+		}},
+		{"incomplete input has no token", -1, func() error {
+			_, err := db.Exec("SELECT")
+			return err
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var sqliteErr Error
+			err := tc.run()
+			if !errors.As(err, &sqliteErr) {
+				t.Fatalf("expected SQLite error, got %v", err)
+			}
+			if sqliteErr.Code != ErrError {
+				t.Fatalf("expected a SQL error, got %v", sqliteErr)
+			}
+			want := tc.want
+			if version < 3038000 {
+				want = -1
+			}
+			if got := sqliteErr.SQLOffset(); got != want {
+				t.Errorf("SQLOffset() = %d, want %d (%v)", got, want, err)
+			}
+		})
+	}
+
+	if _, err := db.Exec("CREATE TABLE foo (x UNIQUE); INSERT INTO foo VALUES (1)"); err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.Exec("INSERT INTO foo VALUES (1)")
+	var sqliteErr Error
+	if !errors.As(err, &sqliteErr) || sqliteErr.Code != ErrConstraint || sqliteErr.SQLOffset() != -1 {
+		t.Fatalf("expected a constraint error without a SQL offset, got %v (offset %d)", err, sqliteErr.SQLOffset())
+	}
+	if got := (Error{}).SQLOffset(); got != -1 {
+		t.Errorf("zero Error offset = %d, want -1", got)
 	}
 }
 
@@ -274,5 +352,110 @@ func TestError_SystemErrno(t *testing.T) {
 
 	if !os.IsNotExist(serr.SystemErrno) {
 		t.Errorf("expected SystemErrno to be a not exists error, but got %v", serr.SystemErrno)
+	}
+
+	if !errors.Is(err, serr.SystemErrno) {
+		t.Errorf("errors.Is(err, SystemErrno) = false, want true")
+	}
+	if !errors.Is(err, ErrCantOpen) && !errors.Is(err, ErrIoErr) {
+		t.Errorf("errors.Is(err, ErrCantOpen|ErrIoErr) = false for %v (code=%v)", err, serr.Code)
+	}
+}
+
+func TestError_Is(t *testing.T) {
+	err := Error{
+		Code:         ErrConstraint,
+		ExtendedCode: ErrConstraintUnique,
+	}
+
+	if !errors.Is(err, ErrConstraint) {
+		t.Error("errors.Is(err, ErrConstraint) = false, want true")
+	}
+	if !errors.Is(err, ErrConstraintUnique) {
+		t.Error("errors.Is(err, ErrConstraintUnique) = false, want true")
+	}
+	if errors.Is(err, ErrBusy) {
+		t.Error("errors.Is(err, ErrBusy) = true, want false")
+	}
+	if errors.Is(err, ErrConstraintForeignKey) {
+		t.Error("errors.Is(err, ErrConstraintForeignKey) = true, want false")
+	}
+	if errors.Is(err, syscall.ENOENT) {
+		t.Error("errors.Is(err, ENOENT) = true, want false when SystemErrno is unset")
+	}
+
+	err.SystemErrno = syscall.ENOENT
+	if !errors.Is(err, syscall.ENOENT) {
+		t.Error("errors.Is(err, ENOENT) = false, want true")
+	}
+	if errors.Is(err, syscall.EACCES) {
+		t.Error("errors.Is(err, EACCES) = true, want false")
+	}
+}
+
+func TestError_As(t *testing.T) {
+	err := Error{
+		Code:         ErrConstraint,
+		ExtendedCode: ErrConstraintUnique,
+		SystemErrno:  syscall.ENOENT,
+	}
+
+	var code ErrNo
+	if !errors.As(err, &code) {
+		t.Fatal("errors.As(err, *ErrNo) = false, want true")
+	}
+	if code != ErrConstraint {
+		t.Errorf("ErrNo = %v, want %v", code, ErrConstraint)
+	}
+
+	var extended ErrNoExtended
+	if !errors.As(err, &extended) {
+		t.Fatal("errors.As(err, *ErrNoExtended) = false, want true")
+	}
+	if extended != ErrConstraintUnique {
+		t.Errorf("ErrNoExtended = %v, want %v", extended, ErrConstraintUnique)
+	}
+
+	var errno syscall.Errno
+	if !errors.As(err, &errno) {
+		t.Fatal("errors.As(err, *syscall.Errno) = false, want true")
+	}
+	if errno != syscall.ENOENT {
+		t.Errorf("syscall.Errno = %v, want %v", errno, syscall.ENOENT)
+	}
+
+	errNoSys := Error{Code: ErrBusy}
+	if errors.As(errNoSys, &errno) {
+		t.Error("errors.As(err, *syscall.Errno) = true, want false when SystemErrno is unset")
+	}
+}
+
+func TestError_Is_FromDB(t *testing.T) {
+	db, err := sql.Open("sqlite3", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	_, err = db.Exec(`CREATE TABLE Foo (
+		id INTEGER PRIMARY KEY,
+		value INTEGER NOT NULL UNIQUE
+	)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec("INSERT INTO Foo (value) VALUES (1)"); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = db.Exec("INSERT INTO Foo (value) VALUES (1)")
+	if err == nil {
+		t.Fatal("expected unique constraint error")
+	}
+	if !errors.Is(err, ErrConstraint) {
+		t.Errorf("errors.Is(err, ErrConstraint) = false, want true; err=%v", err)
+	}
+	if !errors.Is(err, ErrConstraintUnique) {
+		t.Errorf("errors.Is(err, ErrConstraintUnique) = false, want true; err=%v", err)
 	}
 }
