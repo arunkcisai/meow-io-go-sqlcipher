@@ -17,7 +17,7 @@ Use ./track_go-sqlite3.sh
 Update code from https://github.com/sqlcipher/sqlcipher
 -------------------------------------------------------
 
-Current release: v4.21.0
+Current release: v4.22.0
 
 Execute:
 ./configure
