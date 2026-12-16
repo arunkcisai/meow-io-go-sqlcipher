@@ -28,8 +28,8 @@ int hmac_memory(int hash,
     hmac_state *hmac;
     int         err;
 
-    LTC_ARGCHK(key    != NULL);
-    LTC_ARGCHK(in     != NULL);
+    LTC_ARGCHK(key    != NULL || keylen == 0);
+    LTC_ARGCHK(in     != NULL || inlen == 0);
     LTC_ARGCHK(out    != NULL);
     LTC_ARGCHK(outlen != NULL);
 
@@ -62,14 +62,14 @@ int hmac_memory(int hash,
        goto LBL_ERR;
     }
 
-   err = CRYPT_OK;
+    err = CRYPT_OK;
 LBL_ERR:
 #ifdef LTC_CLEAN_STACK
-   zeromem(hmac, sizeof(hmac_state));
+    zeromem(hmac, sizeof(hmac_state));
 #endif
 
-   XFREE(hmac);
-   return err;
+    XFREE(hmac);
+    return err;
 }
 
 #endif

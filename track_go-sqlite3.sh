@@ -11,9 +11,14 @@ ltd=$1
 
 # copy C files
 cp -f $ltd/sqlite3_opt_unlock_notify.c .
+cp -f $ltd/sqlite3_opt_vec1_*.c .
+sed 's/"sqlite3-binding.h"/"sqlite3.h"/' "$ltd/sqlite3-vec1.h" > sqlite3-vec1.h
 
 # copy Go files
 cp -f $ltd/*.go .
+# External tests must register this driver, not upstream SQLite.
+sed 's|"github.com/mattn/go-sqlite3"|"github.com/meow-io/go-sqlcipher"|' \
+  "$ltd/sqlite3_exec_trailing_test.go" > sqlite3_exec_trailing_test.go
 rm -rf _example
 cp -r $ltd/_example .
 rm -rf upgrade
